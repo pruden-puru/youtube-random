@@ -27,10 +27,14 @@
       'html.rp .rp-hide{display:none!important}' +
       'html.rp .rp-up{transform:none!important;filter:none!important;contain:none!important}' +
       'html.rp #movie_player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important}' +
-      'html.rp #movie_player video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}';
+      'html.rp #movie_player video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;opacity:1!important;visibility:visible!important;transform:none!important}' +
+      // 모바일 유튜브는 영상 상자 높이가 0이라 소리만 나온다. 상자를 화면 크기로 키우고, 덮는 것은 숨긴다.
+      'html.rp #movie_player>*{display:none!important}' +
+      'html.rp #movie_player>.html5-video-container{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:1!important}' +
+      'html.rp #movie_player>.ytp-caption-window-container{display:block!important;z-index:2!important;pointer-events:none!important}';
     document.documentElement.appendChild(s);
   }
-  var started = false;
+  var started = false, asked = 0;
   function tick() {
     var p = document.getElementById('movie_player');
     var v = p && p.querySelector('video');
@@ -43,6 +47,7 @@
       var sib = e.parentElement ? e.parentElement.children : [];
       for (var i = 0; i < sib.length; i++) if (sib[i] !== e) sib[i].classList.add('rp-hide');
     }
+    if (!v.controls) v.controls = true;
     // 3. 그래도 광고가 나오면 건너뛰기를 누르거나 끝으로 넘긴다.
     if (p.classList.contains('ad-showing')) {
       var b = p.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');
@@ -55,8 +60,13 @@
     if (!started) {
       if (p.unMute) p.unMute();
       v.muted = false;
-      if (v.paused) { var r = v.play(); if (r && r.catch) r.catch(function () {}); }
-      else started = true;
+      // 실제로 화면이 흐르기 시작할 때까지 1.5초마다 재생을 다시 시킨다.
+      if (!v.paused && v.readyState > 2 && v.currentTime > 0) started = true;
+      else if (Date.now() - asked > 1500) {
+        asked = Date.now();
+        if (p.playVideo) p.playVideo();
+        else { var r = v.play(); if (r && r.catch) r.catch(function () {}); }
+      }
     }
   }
   setInterval(tick, 300);
