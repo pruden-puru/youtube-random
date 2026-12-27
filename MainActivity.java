@@ -24,7 +24,10 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private View full;
     private WebChromeClient.CustomViewCallback fullCallback;
-    private String script;
+    private volatile String script;
+    /** 고친 player.js를 앱을 다시 설치하지 않고 받아 온다. */
+    private static final String UPDATE = "https://raw.githubusercontent.com/pruden-puru/youtube-random/main/player.js";
+    private boolean updated;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -125,6 +128,7 @@ public class MainActivity extends Activity {
         button.setEnabled(false);
         button.setText("고르는 중");
         new Thread(() -> {
+            update();
             String id = null;
             int topic = 0;
             boolean network = true;
@@ -150,6 +154,22 @@ public class MainActivity extends Activity {
                 }
             });
         }).start();
+    }
+
+    /** 앱을 켤 때마다 한 번 새 player.js가 있는지 본다. 못 받으면 앱에 든 것을 그대로 쓴다. */
+    private void update() {
+        if (updated) return;
+        updated = true;
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(UPDATE).openConnection();
+            c.setConnectTimeout(3000);
+            c.setReadTimeout(3000);
+            try {
+                if (c.getResponseCode() != 200) return;
+                String s = read(c.getInputStream());
+                if (s.contains("html.rp") && s.trim().endsWith("})();")) script = s;
+            } finally { c.disconnect(); }
+        } catch (IOException e) { /* 다음에 켤 때 다시 본다 */ }
     }
 
     private String search(String word) throws IOException {
