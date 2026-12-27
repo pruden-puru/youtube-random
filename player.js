@@ -1,0 +1,63 @@
+(function () {
+  if (window.__randomPlayer) return;
+  window.__randomPlayer = true;
+  // 1. 영상 정보에서 광고 항목을 지운다.
+  var KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+  function clean(o) {
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) { o.forEach(clean); return o; }
+    KEYS.forEach(function (k) { if (k in o) delete o[k]; });
+    if (o.playerResponse) clean(o.playerResponse);
+    return o;
+  }
+  var parse = JSON.parse;
+  JSON.parse = function () { return clean(parse.apply(this, arguments)); };
+  var json = Response.prototype.json;
+  Response.prototype.json = function () { return json.apply(this, arguments).then(clean); };
+  var first;
+  Object.defineProperty(window, 'ytInitialPlayerResponse', {
+    configurable: true, get: function () { return first; }, set: function (v) { first = clean(v); }
+  });
+  // 2. 화면에는 영상만 남긴다.
+  function style() {
+    if (document.getElementById('rp-style') || !document.documentElement) return;
+    var s = document.createElement('style');
+    s.id = 'rp-style';
+    s.textContent = 'html.rp,html.rp body{background:#000!important;overflow:hidden!important}' +
+      'html.rp .rp-hide{display:none!important}' +
+      'html.rp .rp-up{transform:none!important;filter:none!important;contain:none!important}' +
+      'html.rp #movie_player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important}' +
+      'html.rp #movie_player video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}';
+    document.documentElement.appendChild(s);
+  }
+  var started = false;
+  function tick() {
+    var p = document.getElementById('movie_player');
+    var v = p && p.querySelector('video');
+    if (!v) return;
+    style();
+    document.documentElement.classList.add('rp');
+    for (var e = p; e && e !== document.body; e = e.parentElement) {
+      e.classList.remove('rp-hide');
+      if (e !== p) e.classList.add('rp-up');
+      var sib = e.parentElement ? e.parentElement.children : [];
+      for (var i = 0; i < sib.length; i++) if (sib[i] !== e) sib[i].classList.add('rp-hide');
+    }
+    // 3. 그래도 광고가 나오면 건너뛰기를 누르거나 끝으로 넘긴다.
+    if (p.classList.contains('ad-showing')) {
+      var b = p.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');
+      if (b) b.click();
+      v.muted = true; v.__ad = true;
+      if (isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration;
+      return;
+    }
+    if (v.__ad) { v.__ad = false; v.muted = false; }
+    if (!started) {
+      if (p.unMute) p.unMute();
+      v.muted = false;
+      if (v.paused) { var r = v.play(); if (r && r.catch) r.catch(function () {}); }
+      else started = true;
+    }
+  }
+  setInterval(tick, 300);
+})();
