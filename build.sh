@@ -6,11 +6,11 @@ rm -rf out; mkdir -p out/classes
 # 깃허브에는 파일을 한곳에 올리므로 여기서 폴더로 나눈다.
 if [ -f MainActivity.java ]; then
   mkdir -p src/kr/random/youtube res/drawable assets
-  mv MainActivity.java Picker.java src/kr/random/youtube/; mv icon.xml res/drawable/; mv player.js assets/
+  mv MainActivity.java Picker.java src/kr/random/youtube/; mv icon.xml ic_*.xml res/drawable/; mv player.js assets/
 fi
 $BT/aapt2 compile --dir res -o out/res.zip
-$BT/aapt2 link -I $JAR --manifest AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "${GITHUB_RUN_NUMBER:-1}" -A assets -o out/raw.apk out/res.zip
-javac -encoding UTF-8 --release 11 -cp $JAR -d out/classes src/kr/random/youtube/*.java
+$BT/aapt2 link -I $JAR --manifest AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "${GITHUB_RUN_NUMBER:-1}" -A assets --java out/gen -o out/raw.apk out/res.zip
+javac -encoding UTF-8 --release 11 -cp $JAR -d out/classes src/kr/random/youtube/*.java out/gen/kr/random/youtube/R.java
 $BT/d8 --min-api 26 --lib $JAR --output out $(find out/classes -name '*.class')
 (cd out && zip -q raw.apk classes.dex)
 $BT/zipalign -f 4 out/raw.apk out/aligned.apk

@@ -34,6 +34,22 @@
       'html.rp #movie_player>.ytp-caption-window-container{display:block!important;z-index:2!important;pointer-events:none!important}';
     document.documentElement.appendChild(s);
   }
+  // 앱의 버튼이 부르는 것: 화질 바꾸기, 세로 영상인지 알려 주기
+  var ORDER = ['hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+  var want = window.__rpQuality || 'auto', applied = want === 'auto';
+  function setQuality(p) {
+    if (!p.setPlaybackQualityRange || !p.getAvailableQualityLevels) return;
+    var have = p.getAvailableQualityLevels(), q = want;
+    if (!have || !have.length) return;
+    // 고른 화질이 없는 영상이면 그보다 낮은 것 중 가장 좋은 것을 쓴다.
+    if (q !== 'auto') for (var i = ORDER.indexOf(q); i >= 0 && i < ORDER.length; i++) if (have.indexOf(ORDER[i]) >= 0) { q = ORDER[i]; break; }
+    p.setPlaybackQualityRange(q, q);
+    applied = true;
+  }
+  window.rp = {
+    quality: function (q) { want = q; applied = false; },
+    tall: function () { var v = document.querySelector('#movie_player video'); return !!v && v.videoHeight > v.videoWidth; }
+  };
   var started = false, asked = 0;
   function tick() {
     var p = document.getElementById('movie_player');
@@ -57,6 +73,7 @@
       return;
     }
     if (v.__ad) { v.__ad = false; v.muted = false; }
+    if (started && !applied) setQuality(p);
     if (!started) {
       if (p.unMute) p.unMute();
       v.muted = false;
